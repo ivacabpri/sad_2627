@@ -130,11 +130,13 @@ openssl verify -CAfile pki/ca.crt pki/issued/tecnico01.crt
 openssl x509 -in pki/issued/tecnico01.crt -noout -ext extendedKeyUsage
 ```
 
-[PEGAR AQUÍ CAPTURA DE ENTREGA 1a]
+<img width="773" height="242" alt="image" src="https://github.com/user-attachments/assets/ed5e5ee9-e7b0-472e-99e1-82c0ada5d20d" />
+
 
 #### (b) Contenido de `pki/index.txt`
 ```text
-# PEGAR AQUÍ LA SALIDA DE: cat pki/index.txt
+<img width="953" height="215" alt="image" src="https://github.com/user-attachments/assets/8aa99c65-11d9-4d48-ad45-ba49009ba28d" />
+
 ```
 
 #### (c) Diferencias entre `x509-types/server` y `x509-types/client` y por qué importan
@@ -199,7 +201,8 @@ ip -br a show tun0
 sudo ss -ulpn | grep 1194
 ```
 
-[PEGAR AQUÍ CAPTURA DE ENTREGA 2: `systemctl status`, `ip -br a show tun0` y `ss -ulpn`]
+<img width="1088" height="507" alt="image" src="https://github.com/user-attachments/assets/384cface-bfbe-497f-9ff5-5e13462c1d8d" />
+
 
 ---
 
@@ -245,7 +248,8 @@ sudo nft list ruleset
 ```
 
 ```text
-# PEGAR AQUÍ LA SALIDA DE: sudo nft list ruleset
+<img width="1110" height="494" alt="image" src="https://github.com/user-attachments/assets/1e9c7379-a577-41ed-a53b-614f2fc70672" />
+
 ```
 
 ---
@@ -288,7 +292,8 @@ ping -c 2 10.0.20.20
 ssh USUARIO@10.0.20.20
 ```
 
-[PEGAR AQUÍ CAPTURA DE ENTREGA 4: `Initialization Sequence Completed`, `ip route` con `10.0.20.0/24 via tun0` y acceso SSH al HMI con 2FA]
+<img width="871" height="910" alt="image" src="https://github.com/user-attachments/assets/4efe5973-833a-4ba9-ac77-63d63b81586e" />
+
 
 ---
 
@@ -303,7 +308,8 @@ sudo ip route add 192.168.99.0/24 dev tun0
 ping -c 2 192.168.99.1
 ```
 
-[PEGAR AQUÍ CAPTURA DE ENTREGA 5: `ping` y `nmap` hacia `10.0.20.30` (filtrado) y `10.0.20.20` (abierto)]
+<img width="567" height="567" alt="image" src="https://github.com/user-attachments/assets/bd1cf63f-4539-4e0c-99b2-0742958f773f" />
+
 
 * **Explicación:** El cliente llega a `srv-hmi` pero no a `srv-ca` porque el anuncio `push "route 10.0.20.0 255.255.255.0"` solo indica al cliente qué paquetes enviar por `tun0`, pero el control de acceso efectivo lo impone la cadena `forward` de `nftables` en `dmz-vpn` (política `drop`), que únicamente permite tráfico SSH e ICMP hacia `10.0.20.20`.
 
@@ -314,7 +320,8 @@ sudo tcpdump -i IFACE_EXTERNA -n udp port 1194 -c 20
 sudo tcpdump -i tun0 -n -c 20
 ```
 
-[PEGAR AQUÍ CAPTURA DE ENTREGA 6: comparación de `tcpdump` en interfaz externa vs `tun0`]
+<img width="865" height="612" alt="image" src="https://github.com/user-attachments/assets/4d79dc21-4120-4c02-9c6d-83cc29ee74cb" />
+
 
 * **Explicación de la diferencia (confidencialidad):** En `net-externa` solo se observan paquetes UDP al puerto 1194 con las IPs públicas (`203.0.113.50` y `203.0.113.10`) y carga cifrada (AES-GCM en datos y `tls-crypt` en el canal de control), ocultando las IPs internas y el contenido. En `tun0` se captura el tráfico antes de ser cifrado por el túnel, viéndose en claro las direcciones internas (`10.8.0.x` y `10.0.20.20`) y los segmentos TCP del SSH.
 
@@ -331,7 +338,9 @@ cat pki/index.txt
 sudo journalctl -u openvpn-server@server -n 30 --no-pager | grep -i revoked
 ```
 
-[PEGAR AQUÍ CAPTURA DE ENTREGA 7: `openssl verify` revocado, `pki/index.txt` con `R`, intento de reconexión y log `certificate revoked`]
+<img width="947" height="160" alt="image" src="https://github.com/user-attachments/assets/6d5caaa4-0259-4882-878e-10ee1a90ff33" />
+
+<img width="1088" height="79" alt="image" src="https://github.com/user-attachments/assets/5c577777-7bef-46f9-89c4-a3de1ef93eaf" />
 
 ---
 
