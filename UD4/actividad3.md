@@ -307,7 +307,12 @@ Y mira **las tres ventanas a la vez**:
 2. En `dmz-vpn`: `VERIFY OK` del certificado y `Username/Password authentication succeeded for username 'tecnico01'`.
 3. En `srv-radius`: llega un `Access-Request` desde `10.0.20.1` y sale un `Access-Accept`.
 
-> **Entrega 3.** Una captura de las tres ventanas que muestre la misma conexión vista desde los tres extremos.
+<img width="902" height="456" alt="image" src="https://github.com/user-attachments/assets/cce57028-89c8-4b5f-971b-fbb6d3ea5eee" />
+
+<img width="724" height="605" alt="image" src="https://github.com/user-attachments/assets/2d17d4de-822c-441d-8a06-434fb66b72aa" />
+
+<img width="1600" height="446" alt="image" src="https://github.com/user-attachments/assets/bcb371aa-239e-46a9-b572-714b5bbe054e" />
+
 
 ### 3.2 Casos que deben fallar
 
