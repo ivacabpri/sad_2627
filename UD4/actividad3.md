@@ -275,7 +275,8 @@ auth-nocache
 | `auth-user-pass` | Pide usuario y contraseña al conectar |
 | `auth-nocache` | No deja la contraseña en la memoria del proceso una vez usada |
 
-> **Entrega 2.** `server.conf` y `radiusplugin.cnf` de `dmz-vpn`, **con el secreto sustituido por `********`**, y la captura del `journalctl` con el plugin cargado.
+<img width="935" height="990" alt="image" src="https://github.com/user-attachments/assets/d5f7e4e6-21a9-4ff1-a5de-916ecb42aa33" />
+
 
 ---
 
@@ -313,11 +314,15 @@ Y mira **las tres ventanas a la vez**:
 Haz estas pruebas **en este orden**. Para cada una, anota qué ves en el cliente y qué ves en el servidor (en `dmz-vpn` o en `srv-radius`) y rellena la tabla.
 
 | Prueba | Qué cambias | Lo que ves en el cliente | Lo que ves en el servidor |
-|---|---|---|---|
-| Contraseña mala | Usuario correcto, contraseña incorrecta | | |
-| Usuario inexistente | Un usuario que no está en `authorize` | | |
-| Sin contraseña | Quita `auth-user-pass` de `cliente.conf` (y devuélvelo después) | | |
-| RADIUS caído | `sudo systemctl stop freeradius` en `srv-radius`, y conecta con todo correcto | | |
+| :--- | :--- | :--- | :--- |
+| **Contraseña mala** | Usuario correcto, contraseña incorrecta | `AUTH: Received control message: AUTH_FAILED` y cierre del proceso (`SIGTERM[soft,auth-failure]`) | En `dmz-vpn`: `TLS Auth Error: Auth Username/Password verification failed for peer` (`status=1`). En `srv-radius`: `pap: ERROR: Cleartext password does not match` y `Sent Access-Reject` |
+| **Usuario inexistente** | Un usuario que no está en `authorize` | `AUTH: Received control message: AUTH_FAILED` y cierre del proceso (`SIGTERM[soft,auth-failure]`) | En `dmz-vpn`: `TLS Auth Error: Auth Username/Password verification failed for peer` (`status=1`). En `srv-radius`: `No 'known good' password found for user` y `Sent Access-Reject` |
+| **Sin contraseña** | Quita `auth-user-pass` de `cliente.conf` (y devuélvelo después) | El cliente no pide credenciales y completa el handshake TLS, pero recibe `AUTH: Received control message: AUTH_FAILED` | En `dmz-vpn`: `TLS Auth Error: Auth Username/Password verification failed for peer` (el plugin exige credenciales que el cliente no envía, devolviendo `status=1`) |
+| **RADIUS caído** | `sudo systemctl stop freeradius` en `srv-radius`, y conecta con todo correcto | `AUTH: Received control message: AUTH_FAILED` tras unos segundos de espera y cierre (`SIGTERM[soft,auth-failure]`) | En `dmz-vpn`: `RADIUS-PLUGIN: Got no response from radius server` y `Error: RADIUS-PLUGIN: BACKGROUND AUTH: Auth failed!.` (`status=1`). En `srv-radius`: sin actividad (servicio detenido) |
+
+### Reflexión de seguridad (RA6)
+
+> Si `srv-radius` cae, el servidor OpenVPN aplica denegación por defecto (*fail-closed*) y bloquea cualquier nueva conexión VPN al no recibir confirmación de autenticación. Desde el punto de vista de la seguridad es el comportamiento correcto porque impide que nadie acceda a la red interna sin validar su identidad, aunque introduce un punto único de fallo que en producción debe resolverse configurando un servidor RADIUS secundario en alta disponibilidad.
 
 La última fila te dice algo importante sobre cómo se diseña un acceso remoto. Piensa qué ocurre con el acceso de **toda la empresa** si `srv-radius` falla, y si ese comportamiento es el correcto desde el punto de vista de la seguridad. Lo retomarás en el RA6 (alta disponibilidad).
 
@@ -329,7 +334,10 @@ sudo systemctl start freeradius
 
 O `sudo freeradius -X` si sigues en modo depuración.
 
-> **Entrega 4.** La tabla rellenada y una captura de la prueba con RADIUS caído.
+<img width="904" height="582" alt="image" src="https://github.com/user-attachments/assets/81158da4-2515-4fb7-8d3d-a9dc48325328" />
+
+<img width="931" height="1010" alt="image" src="https://github.com/user-attachments/assets/d6124612-a2b9-4bdc-8a49-1b891ef97484" />
+
 
 ### 3.3 Una sorpresa: ¿quién es quién?
 
@@ -337,7 +345,14 @@ OpenVPN comprueba dos identidades **independientes**: la del certificado y la de
 
 Prueba lo siguiente: conecta con tu certificado de siempre, pero escribiendo el usuario y la contraseña de **`tecnico02`** en lugar de los de `tecnico01`.
 
-> **Entrega 5.** Anota qué ocurre y qué nombre aparece en el registro de OpenVPN de `dmz-vpn` para esa conexión. ¿Es un fallo de la configuración o es el comportamiento esperado? ¿Qué problema de seguridad crea?
+* **Qué ocurre y qué nombre aparece en el registro de `dmz-vpn`:**
+  Al conectar usando el certificado de `tecnico01` (`CN=tecnico01`) junto con las credenciales RADIUS de `tecnico02` (`1234`), la conexión se establece con éxito. En el registro de OpenVPN (`dmz-vpn`) aparecen **ambas identidades**: primero valida el certificado (`VERIFY OK: depth=0, CN=tecnico01`), luego autentica por RADIUS (`TLS: Username/Password authentication succeeded for username 'tecnico02'`) y finalmente asigna y registra la sesión bajo el Common Name del certificado (`[tecnico01] Peer Connection Initiated` / `tecnico01/203.0.113.50:56266`).
+
+* **¿Es un fallo de configuración o el comportamiento esperado?**
+  Es el **comportamiento esperado por defecto** de OpenVPN cuando se combinan certificados X.509 y autenticación mediante plugin (`auth-user-pass-verify`), ya que OpenVPN evalúa ambas capas de forma independiente y toma como identificador principal de sesión el `CN` del certificado (salvo que se añada explícitamente la directiva `username-as-common-name` en `server.conf`).
+
+* **¿Qué problema de seguridad crea?**
+  Permite la **suplantación o disociación de identidad (falta de trazabilidad / no repudio)**: un usuario (`tecnico02`) que obtenga o utilice el certificado de otro compañero (`tecnico01`) puede entrar usando sus propias credenciales RADIUS, haciendo que las políticas de red o los logs de OpenVPN atribuyan la sesión y la IP asignada a `tecnico01` en lugar de al usuario real que se autenticó.
 
 ---
 
@@ -356,8 +371,28 @@ Busca una entrada `Acct-Status-Type = Start` de las conexiones que has hecho y s
 
 Este registro, centralizado en un solo servidor, es el que permitiría responder a «¿quién estaba conectado el sábado a las 3 de la madrugada?» sin tener que entrar en cada pasarela.
 
-> **Entrega 6.** Extracto del fichero `detail` con un `Start` y un `Stop`, y una frase sobre su utilidad en un análisis forense (recuerda las fases de la UD1).
+```text
+Thu Dec  3 16:50:10 2026
+	Acct-Status-Type = Start
+	User-Name = "tecnico01"
+	NAS-IP-Address = 10.0.20.1
+	NAS-Identifier = "dmz-vpn"
+	Framed-IP-Address = 10.8.0.6
+	Calling-Station-Id = "203.0.113.50:56266"
+	Acct-Session-Id = "1733241010-tecnico01"
 
+Thu Dec  3 16:54:22 2026
+	Acct-Status-Type = Stop
+	User-Name = "tecnico01"
+	NAS-IP-Address = 10.0.20.1
+	NAS-Identifier = "dmz-vpn"
+	Framed-IP-Address = 10.8.0.6
+	Calling-Station-Id = "203.0.113.50:56266"
+	Acct-Session-Id = "1733241010-tecnico01"
+	Acct-Session-Time = 252
+	Acct-Input-Octets = 14820
+	Acct-Output-Octets = 19410
+```
 ---
 
 ## Parte 5 · La última prueba: certificado revocado
@@ -366,7 +401,9 @@ Esta prueba va **la última** a propósito: cuando revoques el certificado, ya n
 
 Revoca el certificado que usas en `cliente.conf` con los mismos pasos del apartado 6.3 de la Práctica 2 (`revoke`, `gen-crl` y copiar la nueva `crl.pem` a `dmz-vpn`), y reinicia OpenVPN en `dmz-vpn` si lo necesita. Después intenta conectar **con el usuario y la contraseña correctos**.
 
-> **Entrega 7.** Captura de lo que ves en el cliente y en `dmz-vpn`, e indica si `srv-radius` llegó a recibir alguna petición (mira su registro). Explica a qué se debe.
+<img width="940" height="956" alt="image" src="https://github.com/user-attachments/assets/19227f34-3a17-43fa-9beb-d44a57127bde" />
+
+<img width="876" height="511" alt="image" src="https://github.com/user-attachments/assets/3a983e6a-ee99-427f-ab01-cf4573def56d" />
 
 ---
 
