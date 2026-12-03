@@ -169,7 +169,9 @@ Lo que debes ver en la terminal 1 (modo depuración) cuando todo va bien:
 
 Con la contraseña mala aparece `pap: Passwords don't match` y `Sent Access-Reject`. Con el secreto malo no hay respuesta, y en el registro verás `invalid Message-Authenticator! (Shared secret is incorrect.)`: el servidor **descarta en silencio** a quien no conoce el secreto, sin avisarle.
 
-> **Entrega 1.** Captura de `radtest` con `Access-Accept` y otra con `Access-Reject`, y la línea del registro que explica el rechazo. **Tapa la contraseña** en la salida de depuración.
+<img width="859" height="426" alt="image" src="https://github.com/user-attachments/assets/aeb43aab-b3ca-444f-a2ad-321ec2007cbe" />
+
+<img width="669" height="140" alt="image" src="https://github.com/user-attachments/assets/cd033d57-c05a-419c-94d0-a8665b53582d" />
 
 ---
 
