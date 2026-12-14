@@ -146,6 +146,7 @@ nmap -Pn -p 22,8080 10.0.20.20
 ```
 
 Todo debe comportarse según el listado. Pega la salida de `nft -a list chain inet practica forward`.
+<img width="911" height="173" alt="image" src="https://github.com/user-attachments/assets/5fb72e84-105f-4094-8f9e-fbeb649ca249" />
 
 ### B.3 Qué pasa si falta la regla de estado
 
@@ -159,8 +160,22 @@ Todo debe comportarse según el listado. Pega la salida de `nft -a list chain in
    sudo nft delete rule inet practica forward handle <número>
    ```
 3. En `cliente`: `curl -m 5 http://10.0.20.20:8080/`
-   Responde: ¿qué ve el cliente? ¿Qué ves en `tcpdump`? ¿Llega el SYN a `srv-hmi`? ¿Qué hace `srv-hmi` y por qué no llega la respuesta? Pega la captura.
-4. Vuelve a insertar la regla al principio de la cadena (`nft insert rule ...`) y comprueba que vuelve a funcionar.
+
+   Responde:
+
+   ¿qué ve el cliente?
+   
+   <img width="558" height="43" alt="image" src="https://github.com/user-attachments/assets/f350c2ac-fff8-4474-a504-6a1996ab259b" />
+
+ ¿Qué ves en `tcpdump`? el paquete inicial
+
+¿Llega el SYN a `srv-hmi`? si
+
+¿Qué hace `srv-hmi` y por qué no llega la respuesta?
+
+srv-hmi procesa la petición y responde correctamente enviando paquetes SYN-ACK
+
+5. Vuelve a insertar la regla al principio de la cadena (`nft insert rule ...`) y comprueba que vuelve a funcionar.
 
 ### B.4 DROP frente a REJECT
 
@@ -175,11 +190,15 @@ Mide el tiempo con `time`.
 
 | Acción | `curl`: ¿cuánto tarda? ¿qué error? | `nmap`: estado del puerto |
 | :--- | :--- | :--- |
-| `drop` | | |
-| `reject` | | |
-| `reject with tcp reset` | | |
+| `drop` | Tarda ~5 segundos (`curl: (28) Connection timed out after 5001 milliseconds`) | `filtered` |
+| `reject` | Es inmediato (~0.01s) (`curl: (7) Failed to connect to 10.0.20.20 port 22: No route to host` / `Couldn't connect to server`) | `filtered` |
+| `reject with tcp reset` | Es inmediato (~0.01s) (`curl: (7) Failed to connect to 10.0.20.20 port 22: Connection refused`) | `closed` |
 
 Responde: ¿cuál de las tres elegirías hacia Internet? ¿Y hacia los usuarios de la LAN? Razónalo.
+
+Hacia Internet (EXT): Elegiría drop. Al descartar los paquetes en silencio, no revelas información sobre la existencia del cortafuegos ni de los equipos internos.
+
+Hacia los usuarios de la LAN: Elegiría reject. En una red interna de confianza, devolver un rechazo inmediato evita que las aplicaciones de los usuarios se queden congeladas esperando y facilita mucho al equipo técnico diagnosticar si un servicio está bloqueado o caído.
 
 ### B.5 Contadores y registro
 
@@ -195,8 +214,21 @@ Haz un `nmap -Pn -p 20-30 10.0.20.20` desde `cliente` y revisa:
 sudo journalctl -k | grep FW-DROP
 sudo nft list chain inet practica forward
 ```
+<img width="959" height="525" alt="image" src="https://github.com/user-attachments/assets/6597d73b-2dd7-42fd-81eb-bae3f851393d" />
 
 Pega una línea del registro y explica qué es cada campo (`IN`, `OUT`, `SRC`, `DST`, `PROTO`, `DPT`). Indica qué cuenta el `counter`.
+
+IN (enp0s8): Interfaz de red por la que entró el paquete al cortafuegos (red externa EXT).
+
+OUT (enp0s9): Interfaz de red por la que iba a salir el paquete tras enrutarse (red interna LAN).
+
+SRC (203.0.113.50): Dirección IP de origen que envió el paquete (cliente).
+
+DST (10.0.20.20): Dirección IP de destino a la que iba dirigido (srv-hmi).
+
+PROTO (TCP): Protocolo de transporte utilizado.
+
+DPT (23): Puerto de destino (Destination Port) al que intentaba conectarse.
 
 > Si no aparece nada en el registro, comprueba que el contador sube. Algunos entornos virtualizados no muestran el log del kernel como esperas.
 
@@ -226,6 +258,8 @@ Todo lo hecho en terminal se pierde al reiniciar. Pásalo a un fichero.
 3. Introduce un error a propósito (una palabra mal escrita), vuelve a comprobar y pega el mensaje. Corrígelo.
 4. Cárgalo: `sudo nft -f ~/practica4.nft` y repite una prueba de la parte A y otra de la B.
 5. Responde: ¿qué ventaja tiene cargar el fichero entero frente a ir añadiendo reglas una a una?
+
+Cargar el fichero completo es una operación atómica: nftables reemplaza todo el conjunto de reglas en una única transacción. Esto evita estados intermedios inconsistentes y elimina el riesgo de quedarte bloqueado fuera de la máquina por SSH si cambias una política a drop antes de haber añadido las reglas que permiten tu acceso.
 
 ---
 
@@ -265,29 +299,39 @@ table inet practica {
 
 Al terminar, restaura el estado de la Práctica 2: `sudo nft -f ~/ruleset-p2.nft` y comprueba que la VPN vuelve a funcionar.
 
----
-
-## Entregas
-
-1. Tabla de reglas de la Parte A y comprobaciones (A.1–A.3).
-2. Listado traducido a tabla y reglas de forward con salida de `nft -a list` (B.1–B.2).
-3. Captura de `tcpdump` sin regla de estado y explicación (B.3).
-4. Tabla DROP / REJECT rellena y razonamiento (B.4).
-5. Línea de registro explicada y contador (B.5).
-6. Fichero `practica4.nft`, comprobación con `-c`, error provocado (Parte C).
-7. Los errores de `roto.nft` documentados (Parte D).
-8. Respuestas a las preguntas de reflexión.
 
 ---
 
 ## Preguntas de reflexión
 
 1. ¿Por qué las reglas que protegen a `srv-hmi` van en `forward` y no en `input`?
+
+Porque el hook input solo evalúa los paquetes cuya dirección IP de destino pertenece al propio cortafuegos (dmz-vpn). El tráfico dirigido a srv-hmi (10.0.20.20) simplemente atraviesa dmz-vpn de una interfaz a otra mediante enrutamiento, por lo que el kernel lo procesa exclusivamente en la cadena forward.
+
 2. ¿Qué significa que "el primer veredicto gana"? Pon un ejemplo de tu práctica.
+
+Significa que nftables lee las reglas de una cadena de arriba abajo de forma secuencial y, en cuanto un paquete coincide con una regla que tiene una acción terminal (accept, drop, reject), ejecuta esa acción inmediatamente y deja de evaluar el resto de reglas. 
+Ejemplo: en la parte D como el paquete del cliente coincide con la primera regla, se descarta al instante y nunca llega a evaluarse la segunda.
+
 3. En B.3 el fallo se ve en el servidor y no en el cliente. ¿Qué herramienta usaste para verlo y por qué es importante saber dónde mirar?
+
+Se utilizó tcpdump en srv-hmi. 
+Mirar directamente en el servidor destino permite confirmar si los paquetes SYN están atravesando el cortafuegos y acotar el problema al camino de retorno.
+
 4. ¿Qué diferencia hay entre `nmap` mostrando `filtered` y `closed`? ¿Qué información le das a un atacante en cada caso?
+
+filtered: El cortafuegos descartó los paquetes de sondeo en silencio (drop) sin devolver respuesta. Al atacante no le das ninguna pista: no sabe si la IP está activa, si el equipo está encendido o si hay un servicio detrás.
+
+closed: El paquete atravesó el cortafuegos y el equipo destino respondió activamente indicando que no hay ningún servicio escuchando en ese puerto. Al atacante le confirmas que la máquina existe, está encendida y es accesible a través de la red.
+
 5. Si mañana añades un servicio nuevo en `srv-hmi`, ¿qué tendrías que tocar en el cortafuegos? ¿Y si lo olvidas?
+
+Tendría que añadir una regla accept en la cadena forward de dmz-vpn especificando las direcciones IP de origen autorizadas, la IP de destino 10.0.20.20, el protocolo (tcp o udp) y el nuevo puerto de destino. 
+Si se olvida hacerlo, la política por defecto (policy drop) de la cadena forward bloqueará silenciosamente cualquier intento de conexión hacia ese servicio, dejándolo inaccesible desde el exterior.
+
 6. ¿Por qué se comprueba un fichero con `nft -c` antes de cargarlo?
+
+Porque la opción -c (check) valida la sintaxis y la coherencia de todo el archivo sin llegar a aplicarlo en el kernel. Si un fichero comienza con flush ruleset y contiene un error tipográfico a mitad del código, al cargarlo directamente nftables borraría las reglas activas y abortaría la ejecución antes de aplicar las reglas de acceso o las políticas, pudiendo dejar la red caída o al administrador bloqueado fuera de la máquina por SSH.
 
 ---
 
