@@ -85,6 +85,8 @@ sudo nft -a list ruleset
 
 **Pregunta de comprobación:** ¿qué habría pasado si hubieras puesto `policy drop` antes de la regla 2?
 
+Habría perdido inmediatamente la conexión SSH de gestión con dmz-vpn, quedándo bloqueado fuera de la máquina. Al cambiar la política a drop sin haber permitido el tráfico por la interfaz de administración enp0s3, el cortafuegos descartaría al instante los paquetes de control. Para recuperarla habría que entrar directamente por la consola.
+
 ### A.3 Comprobar desde cliente
 
 ```bash
@@ -97,11 +99,15 @@ Rellena:
 
 | Prueba | Resultado esperado | Resultado obtenido |
 | :--- | :--- | :--- |
-| `ping` | | |
-| `ssh` (22) | | |
-| puerto `80` | | |
+| ping | Responde correctamente sin pérdida de paquetes | `2 packets transmitted, 2 received, 0% packet loss` |
+| ssh (22) | Puerto abierto (`open`), permite iniciar sesión | `22/tcp open ssh` (permite conectar al servidor) |
+| puerto 80 | Puerto filtrado (`filtered`), sin respuesta | `80/tcp filtered http` |
 
 Pega la salida de `nmap` y explica con tus palabras qué significa `filtered`.
+
+<img width="535" height="378" alt="image" src="https://github.com/user-attachments/assets/26bc6bd8-b9d1-4ab3-b4b0-eca31b6604dc" />
+
+nmap no puede determinar si el puerto está abierto o cerrado porque un cortafuegos bloquea los paquetes e impide que llegue respuesta
 
 ---
 
@@ -117,6 +123,13 @@ Se te entrega este listado. Escribe la tabla de reglas equivalente antes de ejec
 2. `cliente` puede abrir conexiones a `srv-hmi` solo al puerto `8080/tcp`.
 3. `cliente` puede hacer ping a `srv-hmi`.
 4. Todo lo demás entre EXT y LAN se descarta.
+
+| # | Origen | Destino | Protocolo / puerto | Acción | Motivo |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | cualquiera | cualquiera | estado `established,related` | `accept` | Permitir que vuelvan las respuestas de conexiones ya aceptadas |
+| 2 | `203.0.113.50` (`cliente`) | `10.0.20.20` (`srv-hmi`) | `tcp` / `8080` | `accept` | Permitir acceso web al servidor HMI desde el cliente |
+| 3 | `203.0.113.50` (`cliente`) | `10.0.20.20` (`srv-hmi`) | `icmp` / `echo-request` | `accept` | Permitir comprobación de conectividad (ping) |
+| 4 | cualquiera (EXT / LAN) | cualquiera | cualquiera | `drop` (política) | Descartar todo el tráfico no autorizado entre redes |
 
 ### B.2 Escribirlas
 
