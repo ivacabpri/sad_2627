@@ -54,9 +54,9 @@ Completa la tabla con lo que debe permitirse hacia `dmz-vpn`. Ya tienes las dos 
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | cualquiera (conexiones ya aceptadas) | estado `established,related` | `accept` | Que vuelvan las respuestas |
 | 2 | interfaz de gestión `enp0s3` | cualquiera | `accept` | Para no quedarnos sin acceso |
-| 3 | | | | |
-| 4 | | | | |
-| 5 | | | | |
+| 3 | `203.0.113.50` (`cliente`) | `tcp` / `22` | `accept` | Permitir administración por SSH desde el cliente |
+| 4 | cualquiera | `icmp` / `echo-request` | `accept` | Permitir diagnósticos de red (ping) |
+| 5 | cualquiera | `udp` / `1194` | `accept` | Mantener operativo el túnel OpenVPN de la Práctica 2 |
 
 Debe incluir: SSH solo desde el cliente (`203.0.113.50`), ping (`echo-request`) y el puerto de OpenVPN (`1194/udp`) para no romper la Práctica 2. Todo lo demás se descarta (política `drop`).
 
