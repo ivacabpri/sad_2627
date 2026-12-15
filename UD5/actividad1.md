@@ -230,6 +230,8 @@ PROTO (TCP): Protocolo de transporte utilizado.
 
 DPT (23): Puerto de destino (Destination Port) al que intentaba conectarse.
 
+counter: cuenta el numero de paquetes que coincide con la regla.
+
 > Si no aparece nada en el registro, comprueba que el contador sube. Algunos entornos virtualizados no muestran el log del kernel como esperas.
 
 ---
